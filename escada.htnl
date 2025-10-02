@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora e Desenho de Escadas</title>
+    <style>
+        /* Estilos CSS para o layout e o desenho */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            display: flex;
+            gap: 40px;
+        }
+
+        #controles {
+            width: 300px;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        input[type="number"] {
+            width: calc(100% - 10px);
+            padding: 8px 5px;
+            margin-top: 4px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 10px 15px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        /* Área de Visualização */
+        #visualizacao {
+            flex-grow: 1;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+
+        #areaDesenho {
+            margin-top: 20px;
+            /* Container para o desenho da escada em vista lateral */
+            position: relative;
+            height: 500px; /* Altura máxima para visualização */
+            width: 100%;
+            overflow: hidden; /* Oculta partes que excedem o limite de visualização */
+            border-left: 2px solid black;
+            border-bottom: 2px solid black;
+        }
+
+        /* Estilo básico para cada degrau (será dimensionado pelo JS) */
+        .degrau {
+            position: absolute;
+            background-color: #888;
+            border-top: 2px solid #333; /* Piso */
+            border-right: 2px solid #333; /* Espelho */
+            box-sizing: border-box;
+        }
+        
+        .aviso-erro {
+            color: red;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="controles">
+        <h2>Dados da Escada (em cm)</h2>
+        
+        <label for="alturaPisoAPiso">Altura de Piso a Piso (H):</label>
+        <input type="number" id="alturaPisoAPiso" value="300" min="100" step="1">
+
+        <label for="comprimentoTotal">Comprimento Horizontal Máximo (L):</label>
+        <input type="number" id="comprimentoTotal" value="400" min="100" step="1">
+
+        <label for="espelhoIdeal">Espelho Ideal (E):</label>
+        <input type="number" id="espelhoIdeal" value="17.5" min="15" max="19" step="0.1">
+
+        <label for="pisoIdeal">Piso Ideal (P):</label>
+        <input type="number" id="pisoIdeal" value="28" min="25" max="32" step="0.1">
+
+        <button onclick="desenharEscada()">Calcular e Desenhar</button>
+        
+        <div class="aviso-erro" id="mensagens"></div>
+    </div>
+
+    <div id="visualizacao">
+        <h2>Resultado do Cálculo</h2>
+        <div id="infoCalculada">
+            Aguardando dados...
+        </div>
+        
+        <hr>
+        
+        <h2>Vista Lateral (Desenho Paramétrico)</h2>
+        <div id="areaDesenho">
+            </div>
+    </div>
+
+    <script>
+        // Fator de Escala Visual: 1 cm real = 2 pixels no desenho
+        const FATOR_ESCALA = 2; 
+        
+        function desenharEscada() {
+            // 1. Capturar Valores de Entrada
+            const H_total = parseFloat(document.getElementById('alturaPisoAPiso').value);
+            const L_max = parseFloat(document.getElementById('comprimentoTotal').value);
+            const E_ideal = parseFloat(document.getElementById('espelhoIdeal').value);
+            
+            const infoDiv = document.getElementById('infoCalculada');
+            const desenhoDiv = document.getElementById('areaDesenho');
+            const mensagensDiv = document.getElementById('mensagens');
+            
+            mensagensDiv.textContent = ''; // Limpar mensagens de erro
+            desenhoDiv.innerHTML = ''; // Limpar desenho anterior
+            
+            // Validação básica
+            if (isNaN(H_total) || isNaN(L_max) || isNaN(E_ideal) || H_total <= 0 || L_max <= 0) {
+                infoDiv.innerHTML = '<p class="aviso-erro">Por favor, insira valores válidos para Altura e Comprimento.</p>';
+                return;
+            }
+
+            // 2. Cálculo do Número de Degraus (N) e Espelho Real (E_real)
+            
+            // O número de espelhos (N) é o teto da divisão
+            const N_espelhos = Math.ceil(H_total / E_ideal); 
+            
+            // O número de pisos (degraus) é N_espelhos - 1
+            const N_pisos = N_espelhos - 1; 
+            
+            // Altura real e exata de cada degrau (Espelho Real)
+            const E_real = H_total / N_espelhos; 
+
+            // 3. Cálculo do Piso Real (P_real) usando a Fórmula de Blondel
+            // Fórmula: 2 * E + P ≈ 64 (onde 64 é o passo humano médio)
+            const P_real = 64 - (2 * E_real);
+            
+            // 4. Verificação de Comprimento
+            const L_necessario = N_pisos * P_real;
+            
+            let aviso = '';
+            if (E_real < 16 || E_real > 18.5) {
+                 aviso += `Atenção: Espelho Real (${E_real.toFixed(2)} cm) fora da faixa ideal (16-18.5 cm). `;
+            }
+            if (L_necessario > L_max) {
+                 aviso += `ERRO: Comprimento necessário (${L_necessario.toFixed(2)} cm) excede o máximo disponível (${L_max.toFixed(0)} cm).`;
+            }
+            
+            mensagensDiv.textContent = aviso;
+
+            // 5. Exibir Resultados
+            infoDiv.innerHTML = `
+                <ul>
+                    <li>**Altura Total (H):** ${H_total.toFixed(0)} cm</li>
+                    <li>**Comprimento Máximo (L):** ${L_max.toFixed(0)} cm</li>
+                    <li>**Número de Espelhos (N):** ${N_espelhos}</li>
+                    <li>**Espelho Real (E):** ${E_real.toFixed(2)} cm</li>
+                    <li>**Piso Real (P):** ${P_real.toFixed(2)} cm (Calculado por Blondel)</li>
+                    <li>**Comprimento Necessário:** ${L_necessario.toFixed(2)} cm</li>
+                </ul>
+            `;
+            
+            // 6. Desenhar a Escada (Vista Lateral)
+            
+            // Define o tamanho real do container de desenho para usar a escala
+            const alturaDesenho = H_total * FATOR_ESCALA;
+            const larguraDesenho = L_necessario * FATOR_ESCALA;
+            desenhoDiv.style.height = `${alturaDesenho}px`;
+            desenhoDiv.style.width = `${larguraDesenho}px`;
+
+            let x_pos = 0; // Posição horizontal do degrau (acumula o Piso)
+            let y_pos = 0; // Posição vertical do degrau (acumula o Espelho)
+            
+            for (let i = 0; i < N_espelhos; i++) {
+                const degrau = document.createElement('div');
+                degrau.className = 'degrau';
+
+                // Altura e Largura do degrau na escala (em pixels)
+                const h_degrau_px = E_real * FATOR_ESCALA; 
+                const w_degrau_px = (i < N_pisos) ? P_real * FATOR_ESCALA : 0; // Último degrau não tem piso visível no corte
+
+                // Posição vertical: começa por baixo e sobe.
+                // A posição y (topo do elemento) é o H_total - altura já acumulada
+                y_pos = (H_total - (i + 1) * E_real) * FATOR_ESCALA;
+                
+                // Posição horizontal
+                x_pos = i * P_real * FATOR_ESCALA;
+
+                degrau.style.width = `${w_degrau_px}px`;
+                degrau.style.height = `${h_degrau_px}px`;
+                
+                // Posicionamento absoluto dentro do container:
+                degrau.style.left = `${x_pos}px`;
+                degrau.style.top = `${y_pos}px`;
+
+                desenhoDiv.appendChild(degrau);
+            }
+        }
+        
+        // Desenha a escada inicial ao carregar a página
+        document.addEventListener('DOMContentLoaded', desenharEscada);
+    </script>
+
+</body>
+</html>
